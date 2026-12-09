@@ -426,7 +426,8 @@ def find_dates(text: str, now: datetime) -> list[DateHit]:
 # --------------------------------------------------------------------------
 
 _OTP_KEYWORD_RE = re.compile(
-    r"(?:\botp\b|\bo\.t\.p\.?\b|one[\s\-]?time\s+(?:password|code|pin)|verification\s+code|"
+    r"(?:\botp\b|\bo\.t\.p\.?\b|one[\s\-]?time\s+(?:password|code|pin)|"
+    r"single[\s\-]?use\s+code|verification\s+code|"
     r"secure\s+code|authentication\s+code|login\s+code)",
     re.IGNORECASE,
 )
@@ -707,6 +708,8 @@ def find_merchant_raw(text: str) -> Optional[str]:
             continue
         # Account masks ("x4572 to ASH ICI x6174", "Axis XX5322") are accounts, not merchants.
         if re.search(r"\b(?:x{1,2}|\*{2,})\d{3,4}\b", candidate, re.IGNORECASE):
+            continue
+        if re.search(r"\b(?:botnet|malware|infections?|earliest)\b", candidate, re.IGNORECASE):
             continue
         if candidate.upper().startswith("VPA") or "@" in candidate:
             return candidate

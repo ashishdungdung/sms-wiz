@@ -66,7 +66,7 @@ CC_BILL_PATTERNS = (
 REFUND_INITIATED_PATTERNS = (
     r"\brefund\b.{0,80}\b(?:initiated|being\s+process|processed|approved|will\s+be\s+credit|shall\s+be\s+credit|under\s+process)",
     r"\b(?:refund|reversal)\b.{0,60}\b(?:5|7|10)\s*(?:-\s*\d+\s*)?(?:working\s+)?days?\b",
-    r"\brefund\s+(?:request|claim)\b",
+    r"\brefund\s+(?:request|claim|reference\s+number)\b",
 )
 
 REFUND_CREDITED_PATTERNS = (
@@ -94,7 +94,7 @@ LOGISTICS_PATTERNS = (
     r"\bchart\s+prepared\b",
     r"\b(?:pnr|coach|berth|boarding|train\s+no|flight\s+no)\b",
     r"\b(?:awb|docket)\b",
-    r"\b(?:delay\s+in\s+your\s+order|new\s+delivery\s+date)\b",
+    r"\b(?:delay\s+in\s+your\s+order|new\s+delivery\s+date|ready\s+for\s+delivery)\b",
 )
 #: Travel is a *booking record*. The money arrives as its own bank debit, so a
 #: ticket must never be counted a second time — it carries an itinerary instead.
@@ -249,7 +249,7 @@ DEBIT_VERBS = re.compile(
 #: (Citibank, Amex, HSBC). Kept separate from :data:`DEBIT_VERBS` and gated on
 #: the word "card", because "Rs 5,000 has been used for a package tour" in a
 #: marketing message is not a movement this ledger can vouch for.
-_CARD_USE = re.compile(r"\bused\s+(?:for|at)\b", re.IGNORECASE)
+_CARD_USE = re.compile(r"\b(?:used\s+(?:for|at)|trxn\.?\s+of)\b", re.IGNORECASE)
 _CARD_WORD = re.compile(r"\bcard\b", re.IGNORECASE)
 
 
@@ -576,9 +576,11 @@ def _decide(ctx: _Ctx) -> tuple[Intent, float, list[str], list[str]]:
         evidence.append(f"government/utility language ({gov.strip()})")
         return Intent.GOVT_NOTICE, 0.72, evidence, flags
 
-    # 13.2 Health / hospital appointments ----------------------------------
-    if re.search(r"\bappointment\b.{0,60}(?:\bdr\.|\b(?:doctor|hospital|clinic|counter)\b)", lower):
-        evidence.append("medical appointment notice")
+    # 13.2 Health / hospital appointments & prescriptions ------------------
+    if re.search(r"\bappointment\b.{0,60}(?:\bdr\.|\b(?:doctor|hospital|clinic|counter)\b)", lower) or re.search(
+        r"\bprescription\b.{0,60}(?:\bdr\.|\b(?:doctor|hospital|clinic|apollo)\b)", lower
+    ):
+        evidence.append("medical appointment or prescription notice")
         return Intent.HEALTH, 0.82, evidence, flags
 
     # 13.5 Telecom recharge ------------------------------------------------

@@ -519,3 +519,42 @@ class TestUnseenMessageProbe:
         assert loans["count"] == 1
         assert loans["monthly_emi_total"] == 21826.0
         conn.close()
+
+    def test_real_unknown_clusters_and_official_bank_shortlinks(self, merchants):
+        ms_otp = classify("Microsoft account single-use code: 482910", "57575888", merchants)
+        assert ms_otp.intent is Intent.OTP
+
+        swiggy_ref = classify(
+            "Dear Swiggy customer, your refund reference number for Rs 606.0 is 1234611-R1. https://r.swiggy.com/refund",
+            "SWIGGY-S",
+            merchants,
+        )
+        assert swiggy_ref.intent is Intent.REFUND_INITIATED
+
+        rx = classify(
+            "Dear Customer, Your prescription from Apollo Hospitals Rourkela is now ready.",
+            "APOHOS-S",
+            merchants,
+        )
+        assert rx.intent is Intent.HEALTH
+
+        tvs = classify(
+            "Your JUPITER 125 BSVI is ready for delivery after Service. Approx Bill amt is Rs 731.52.",
+            "TVSMTR-S",
+            merchants,
+        )
+        assert tvs.intent is Intent.LOGISTICS
+
+        sbi_trxn = classify(
+            "Dear Cardholder, Trxn. of Rs.17,474.00 on your SBI Credit Card XX9211 done on 07-11-26 at NEWMANPREETMUNICA",
+            "SBICRD-S",
+            merchants,
+        )
+        assert sbi_trxn.intent is Intent.EXPENSE
+
+        hdfc_link = classify(
+            "View your HDFC Bank statement at https://1.hdfc.bank.in/abc",
+            "HDFCBK-S",
+            merchants,
+        )
+        assert hdfc_link.intent is not Intent.PHISHING_SUSPECT

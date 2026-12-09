@@ -325,7 +325,7 @@ def test_correction_renames_stored_events_and_the_review_list_shrinks(client):
     queue = client.get("/api/v1/merchants/unresolved").json()
     assert [row["raw"] for row in queue] == ["qwertyzshop"]
     assert queue[0]["seen"] == 1 and queue[0]["total_amount"] == 250.0
-    before = client.get("/api/v1/overview").json()["month"]
+    before = client.get("/api/v1/overview", params={"month": "2026-11"}).json()["month"]
     assert before["by_category"] == {"Uncategorized": 250.0}
 
     answer = client.post(
@@ -338,7 +338,7 @@ def test_correction_renames_stored_events_and_the_review_list_shrinks(client):
     ).json()
     assert answer["events_updated"] == 1
 
-    after = client.get("/api/v1/overview").json()["month"]
+    after = client.get("/api/v1/overview", params={"month": "2026-11"}).json()["month"]
     assert after["by_category"] == {"Groceries & Quick Commerce": 250.0}
     assert after["essential_share"] == 1.0
     assert client.get("/api/v1/merchants/unresolved").json() == []

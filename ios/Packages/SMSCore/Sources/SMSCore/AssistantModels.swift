@@ -269,6 +269,32 @@ public extension APIClient {
         return try JSONDecoder().decode(ReclassifyResult.self, from: data)
     }
 
+    func threats(limit: Int = 200) async throws -> [ThreatIndicator] {
+        try await fetchJSON(
+            path: "/api/v1/threats",
+            query: [URLQueryItem(name: "limit", value: String(limit))]
+        )
+    }
+
+    func addThreat(kind: String, indicator: String, category: String = "phishing") async throws -> ThreatIndicator {
+        var req = try request(path: "/api/v1/threats", method: "POST")
+        req.setValue("application/json", forHTTPHeaderField: "Content-Type")
+        req.httpBody = try JSONSerialization.data(withJSONObject: [
+            "kind": kind,
+            "indicator": indicator,
+            "category": category,
+        ])
+        let (data, response) = try await URLSession.shared.data(for: req)
+        try APIClient.validate(response, data: data)
+        return try JSONDecoder().decode(ThreatIndicator.self, from: data)
+    }
+
+    func deleteThreat(id: Int) async throws {
+        let req = try request(path: "/api/v1/threats/\(id)", method: "DELETE")
+        let (data, response) = try await URLSession.shared.data(for: req)
+        try APIClient.validate(response, data: data)
+    }
+
     private func fetchJSON<T: Decodable>(path: String, query: [URLQueryItem] = []) async throws -> T {
         let req = try request(path: path, query: query)
         let data: Data
@@ -360,4 +386,19 @@ public struct ReclassifyResult: Decodable, Sendable, Equatable {
     public let processed: Int
     public let updated: Int
     public let unchanged: Int
+}
+
+public struct ThreatIndicator: Decodable, Sendable, Identifiable, Equatable {
+    public let id: Int
+    public let kind: String
+    public let indicator: String
+    public let category: String
+    public let severity: String
+    public let source: String
+    public let hitCount: Int
+
+    enum CodingKeys: String, CodingKey {
+        case id, kind, indicator, category, severity, source
+        case hitCount = "hit_count"
+    }
 }

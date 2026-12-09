@@ -67,6 +67,9 @@ struct SettingsView: View {
                     NavigationLink("Offline Filter Rules") {
                         FilterRulesSettingsView()
                     }
+                    NavigationLink("Spam & Threat Database") {
+                        ThreatsSettingsView()
+                    }
                     Button {
                         Task { await reclassifyAll() }
                     } label: {
@@ -234,6 +237,89 @@ private struct FilterRulesSettingsView: View {
                 items.wrappedValue.remove(atOffsets: offsets)
                 save(items.wrappedValue)
             }
+        }
+    }
+}
+
+private struct ThreatsSettingsView: View {
+    @State private var threats: [ThreatIndicator] = []
+    @State private var newIndicator = ""
+    @State private var kind = "sender"
+    @State private var errorText: String?
+
+    var body: some View {
+        List {
+            if let errorText {
+                Section {
+                    Text(errorText).foregroundStyle(.orange)
+                }
+            }
+
+            Section("Add Indicator") {
+                Picker("Type", selection: $kind) {
+                    Text("Sender").tag("sender")
+                    Text("Domain").tag("domain")
+                }
+                .pickerStyle(.segmented)
+
+                HStack {
+                    TextField(kind == "sender" ? "e.g. +919876543210" : "e.g. sbi-kyc.xyz", text: $newIndicator)
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                    Button("Block") {
+                        Task { await add() }
+                    }
+                    .disabled(newIndicator.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
+                }
+            }
+
+            Section("Tracked Threats (\(threats.count))") {
+                ForEach(threats) { t in
+                    HStack {
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text(t.indicator).font(.subheadline.bold())
+                            Text("\(t.kind) · \(t.category) · \(t.source)")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Text("\(t.hitCount)x")
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(t.severity == "critical" ? .red : .secondary)
+                    }
+                }
+                .onDelete { offsets in
+                    let ids = offsets.map { threats[$0].id }
+                    Task {
+                        for id in ids { try? await APIClient().deleteThreat(id: id) }
+                        await load()
+                    }
+                }
+            }
+        }
+        .navigationTitle("Threat Database")
+        .refreshable { await load() }
+        .task { await load() }
+    }
+
+    private func load() async {
+        do {
+            threats = try await APIClient().threats()
+            errorText = nil
+        } catch {
+            errorText = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
+        }
+    }
+
+    private func add() async {
+        let trimmed = newIndicator.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        do {
+            _ = try await APIClient().addThreat(kind: kind, indicator: trimmed)
+            newIndicator = ""
+            await load()
+        } catch {
+            errorText = (error as? LocalizedError)?.errorDescription ?? String(describing: error)
         }
     }
 }
